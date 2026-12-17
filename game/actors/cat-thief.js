@@ -1,0 +1,57 @@
+// The thief: one huge amber cat in a teal scarf, dark-outlined,
+// ringed where it stands in tram shadow. You, at a glance, tail up.
+import { INK, TEAL } from '../world/floor-plan.js';
+export function drawCat(ctx, x, y) {
+  ctx.save();
+  ctx.translate(x, y + 30);
+  ctx.scale(1.28, 1.28);
+  ctx.translate(-x, -(y + 30));
+  ctx.beginPath();
+  ctx.ellipse(x, y + 30, 34, 10, 0, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(60,40,20,0.30)';
+  ctx.fill();
+  ctx.strokeStyle = '#9a4d12';
+  ctx.lineWidth = 11;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(x - 30, y + 20);
+  ctx.quadraticCurveTo(x - 58, y - 10, x - 44, y - 38);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.ellipse(x, y + 14, 36, 27, 0, 0, Math.PI * 2);
+  ctx.fillStyle = '#e8892b';
+  ctx.fill();
+  ctx.strokeStyle = '#5e3208';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(x + 14, y - 20, 24, 0, Math.PI * 2);
+  ctx.fillStyle = '#e8892b';
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(x - 4, y - 38);
+  ctx.lineTo(x + 1, y - 62);
+  ctx.lineTo(x + 15, y - 42);
+  ctx.moveTo(x + 20, y - 42);
+  ctx.lineTo(x + 33, y - 62);
+  ctx.lineTo(x + 36, y - 34);
+  ctx.closePath();
+  ctx.fillStyle = '#e8892b';
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = TEAL;
+  ctx.fillRect(x - 10, y - 6, 44, 13);
+  ctx.fillRect(x + 24, y + 4, 11, 24);
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(x + 7, y - 22, 6, 0, Math.PI * 2);
+  ctx.arc(x + 24, y - 22, 6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = INK;
+  ctx.beginPath();
+  ctx.arc(x + 7, y - 22, 3, 0, Math.PI * 2);
+  ctx.arc(x + 24, y - 22, 3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
