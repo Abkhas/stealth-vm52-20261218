@@ -32,10 +32,5 @@ export function drawSecondLevelScene(ctx) {
       line: 'Paws on wet tiles!',
     },
     strip: 'LEVEL 237 · Silas remembers · route changed · WARY 64%',
-    proofs: [
-      { kind: 'hide', top: 'WET TILES FEET', big: 'HEARD 18', sub: 'rubber mat hushes', bg: '#7a1f2b' },
-      { kind: 'toss', top: 'WAIT TOLL', big: '-$44', sub: 'or cross now', bg: '#8a5a10' },
-      { kind: 'exit', top: '384 LEVELS', big: '1,152', sub: 'medals · 20 cover', bg: '#0f5132' },
-    ],
   });
 }

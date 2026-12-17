@@ -6,12 +6,12 @@
 
 **Slip the shadow, steal the timetable, exit unseen.** One large scene
 shows the whole loop in a single frame: an amber cat ringed in the
-broad teal shadow track, four named conductors with big wary states,
-solid red vision cones raycast-clipped by the turning trams, the
-$1,080 Brass Timetable and a signed EXIT. Three small proof insets
-beside the scene carry the near-miss recovery (wary 76% → 18%),
-the priced throwable (TOSS TOKEN −$25, clatter draws Maud) and the
-unseen-exit proof (S · bot 384/384). One slim NEXT MOVE strip
+broad teal shadow track, four named conductors with alert icons
+(! near-seen, ? suspicious, Z dozing), state-coloured vision cones
+raycast-clipped by the turning trams, the $1,080 Brass Timetable
+and a signed EXIT. No side panels crowd the scene: state feedback
+is in-scene (cone colour, alert icons, near-miss flash ring), and
+numbers live only in one slim NEXT MOVE strip
 prices every commitment: SLIP NOW seen +0% keep $1,080, WAIT toll
 −$44, TOSS TOKEN −$25 draws Maud. The return bell pauses the
 trams for 6 s at seen +84%, noise 5; waiting tolls grow by the
@@ -31,7 +31,7 @@ hiding in tram shadow cools wary 76% to 18% in 6 s.
 kinds of cover, 16 conductor kinds** — every count summed from the
 campaign data by `tools/verify.mjs`, which also runs a patience bot
 through **all 384 levels unseen**, worst peak 19.1%. The source is
-split into 69 small system-named files under `game/` — world,
+split into 68 small system-named files under `game/` — world,
 actors, systems, hud, levels, fx, audio — one clear job each.
 
 Play: WASD/arrows move, Shift dash, Space WAIT (toll grows), Q or

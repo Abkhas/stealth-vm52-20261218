@@ -33,11 +33,6 @@ export function drawRecoveryScene(ctx) {
       line: 'What clattered over there?',
     },
     strip: 'SEEN → RECOVERY · Maud follows the token, not you',
-    proofs: [
-      { kind: 'toss', top: 'TOKEN LANDED', big: '-$25', sub: 'Maud turns away', bg: '#8a5a10' },
-      { kind: 'hide', top: 'WARY FALLING', big: '76% → 38%', sub: 'cooling to 18%', bg: '#7a1f2b' },
-      { kind: 'exit', top: 'THEN EXIT', big: 'UNSEEN S', sub: 'bot 384/384', bg: '#0f5132' },
-    ],
   });
   const landing = [FLOOR.x + FLOOR.w * 0.84, FLOOR.y + FLOOR.h * 0.30];
   drawArc(ctx, cat, landing);

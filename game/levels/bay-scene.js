@@ -1,10 +1,10 @@
 // The one-frame bay composer. One large readable scene shows the
 // full stealth loop at once: solid raycast cones clipped by tram
 // cover, the teal shadow track with the cat ringed inside it, four
-// named guards with states, the priced timetable, the signed EXIT and
-// the near-miss recovery strip. Three small proof insets sit
-// beside the scene and one slim priced NEXT MOVE strip below it.
-// No rails, no prop clutter, no dashed ghosts, no giant cone.
+// named guards with alert icons and state-coloured cones, the
+// priced timetable, the signed EXIT and the near-miss strip. The
+// scene is full width: no proof panels or rails crowd it, state
+// feedback is in-scene, numbers only in the slim strip below.
 import { FLOOR, floorPoint } from '../world/floor-plan.js';
 import { drawDawnPlatform } from '../world/dawn-platform.js';
 import { drawShadowTrackbed } from '../world/shadow-trackbed.js';
@@ -20,7 +20,6 @@ import { drawCat } from '../actors/cat-thief.js';
 import { drawCatLabel } from '../actors/cat-label.js';
 import { drawNoiseRing } from '../fx/noise-ring.js';
 import { drawTopBar } from '../hud/top-bar.js';
-import { drawProofInsets } from '../hud/proof-insets.js';
 import { drawFooter } from '../hud/footer-tools.js';
 import { drawNearMissStrip } from '../hud/near-miss-strip.js';
 import { drawCountdown } from '../hud/countdown-pill.js';
@@ -49,7 +48,6 @@ export function drawBayScene(ctx, state) {
   }
   drawCountdown(ctx, state.turnIn);
   if (state.strip) drawNearMissStrip(ctx, state.strip);
-  drawProofInsets(ctx, state.proofs);
   drawFooter(ctx);
   return blocks;
 }

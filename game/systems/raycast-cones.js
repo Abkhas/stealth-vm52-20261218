@@ -24,9 +24,12 @@ export function drawCone(ctx, g, blocks) {
   ctx.beginPath();
   points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
   ctx.closePath();
-  ctx.fillStyle = 'rgba(217,35,35,0.72)';
+  // Cone colour IS the state: pale amber calm, orange suspicious,
+  // deep red near-seen. Feedback is read off the floor, not a bar.
+  ctx.fillStyle = g.wary >= 70 ? 'rgba(200,18,18,0.82)'
+    : g.wary >= 30 ? 'rgba(232,96,24,0.74)' : 'rgba(240,164,52,0.62)';
   ctx.fill();
   ctx.lineWidth = 3;
-  ctx.strokeStyle = 'rgba(140,12,12,0.95)';
+  ctx.strokeStyle = g.wary >= 30 ? 'rgba(140,12,12,0.95)' : 'rgba(160,96,10,0.9)';
   ctx.stroke();
 }

@@ -1,12 +1,11 @@
-// One-frame geometry: the stealth scene owns about four fifths of
-// the cover width and nearly all of its height. Three small proof
-// insets sit beside it; one slim priced strip sits below. There is
-// no side rail of panels and no economy footer competing with the
-// guards, their solid cones, the shadow track, timetable and EXIT.
+// One-scene geometry: the stealth scene owns the FULL cover width
+// and nearly all of its height. No proof panels, no side rail, no
+// stacked insets crowd the cone-to-cover relationship; state is
+// shown in the scene itself and numbers live only in one slim
+// priced strip below.
 export const W = 1024;
 export const H = 640;
-export const FLOOR = { x: 12, y: 64, w: 812, h: 492 };
-export const PROOFS = { x: 836, y: 64, w: 176, h: 492 };
+export const FLOOR = { x: 12, y: 64, w: 1000, h: 492 };
 export const STRIP = { x: 12, y: 566, w: 1000, h: 62 };
 export const INK = '#1d2733';
 export const CREAM = '#f7ecd2';

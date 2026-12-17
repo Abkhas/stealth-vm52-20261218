@@ -1,7 +1,7 @@
 // Shot 1, the one-frame cover: near miss at level 164. Maud wary
 // 76% and losing interest, her solid cone clipped by the trams
 // and flaring at the cat ringed in the teal shadow, timetable and EXIT
-// in the same frame, recovery and unseen proof in the insets.
+// in the same frame, alert icons and the near-miss flash in-scene.
 import { FLOOR } from '../world/floor-plan.js';
 import { TRAM_TURNS } from '../world/tram-turns.js';
 import { levelAt } from './level-at.js';
