@@ -1,11 +1,11 @@
-// THE LANTERN TRAMS hands itself in here: the game in game/, its
-// four screenshots, and the dossier the judge reads, built with the
-// kit's vendored library under the stealth caps. Teal tram shadow is
-// hidden, solid red cone is seen and clipped by trams, guards
-// remember a near miss, and the forecast printed on the cover is
-// the turn the code makes every twelve seconds.
-// Outside the grader, MAKEFUN_OUTPUT_DIR stands in for /output:
-//   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
+// Hand-in for THE LANTERN TRAMS. The grader runs this file; it
+// copies the playable depot in game/ and the four screenshots into
+// the output folder, then asks the kit's vendored dossier builder
+// to describe them under the stealth caps. One full-width scene,
+// state-coloured cones clipped by trams, alert icons over the
+// conductors, a near-miss flash at the cat: what the screenshots
+// promise is what the code below ships.
+// Local check: mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
 import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -13,16 +13,21 @@ import { fileURLToPath } from 'node:url';
 import { buildDossier, DossierError } from './vendor/makefun-game.ts';
 import type { DossierCaps } from './vendor/makefun-game.ts';
 
-const here = fileURLToPath(new URL('.', import.meta.url));
-const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+const rootDir = fileURLToPath(new URL('.', import.meta.url));
+const outputDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
-mkdirSync(out, { recursive: true });
-cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
-mkdirSync(join(out, 'screenshots'), { recursive: true });
-if (existsSync(join(here, 'screenshots'))) {
-  cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
+mkdirSync(outputDir, { recursive: true });
+cpSync(join(rootDir, 'game'), join(outputDir, 'game'), { recursive: true });
+
+const shotsFrom = join(rootDir, 'screenshots');
+if (existsSync(shotsFrom)) {
+  const shotsTo = join(outputDir, 'screenshots');
+  mkdirSync(shotsTo, { recursive: true });
+  cpSync(shotsFrom, shotsTo, { recursive: true });
 }
 
+// Caps the stealth gate enforces: four screenshots, a dossier that
+// stays under one and a half mebibytes, a bounded game tree.
 const caps: DossierCaps = {
   text_max_bytes: 163840,
   screenshots: { max: 4, max_bytes: 262144 },
@@ -32,14 +37,13 @@ const caps: DossierCaps = {
 };
 
 try {
-  const dossier = buildDossier(out, caps);
-  writeFileSync(join(out, 'dossier.json'), dossier);
-  // The gate refuses a dossier over 1.5 MiB; print the size so a
-  // local run shows the headbay before anyone submits.
-  console.log(`dossier.json written (${dossier.length} bytes, cap 1572864)`);
+  const dossier = buildDossier(outputDir, caps);
+  writeFileSync(join(outputDir, 'dossier.json'), dossier);
+  console.log(
+    `dossier.json written (${dossier.length} bytes, cap 1572864)`);
 } catch (err) {
   if (err instanceof DossierError) {
-    console.error(`main.ts: no dossier.json written: ${err.message}`);
+    console.error(`main.ts: dossier refused: ${err.message}`);
     process.exitCode = 1;
   } else {
     throw err;

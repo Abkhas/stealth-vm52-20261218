@@ -1,9 +1,11 @@
-// THE LANTERN TRAMS — tram depot stealth where the trams are the
-// second hazard. Teal track hides you, solid red cones are clipped
-// by trams, guards remember a near miss and change route, feet
-// clatter on wet tiles and hush on rubber mat, and every move is priced:
-// slip keeps the $1,080 timetable, waiting tolls it, tossing the token
-// spends $25 to move a guard, the bell spends silence itself.
+// THE LANTERN TRAMS, playable: a cat crosses a dawn tram depot
+// while the trams themselves swing on their bays every twelve
+// seconds. Shadow trackbed hides, state-coloured cones accuse,
+// conductors remember a near miss and patrol the wrong track,
+// feet clatter on wet tiles and hush on rubber mats. Every verb
+// carries a price printed before it is spent: slipping keeps the
+// $1,080 Brass Timetable, waiting tolls it by the second, a tossed
+// token spends $25 to move a conductor, the bell spends silence.
 import { FLOOR, TIMETABLE, clampToFloor } from './world/floor-plan.js';
 import { turnAt } from './world/tram-turns.js';
 import { tramBlocks, insideBlock } from './world/tram-blocks.js';
@@ -31,240 +33,276 @@ import { drawTitleScreen } from './levels/title-screen.js';
 import { drawArc } from './fx/arc-trail.js';
 import { pill } from './hud/canvas-kit.js';
 
-const canvas = document.getElementById('game');
-const ctx = canvas.getContext('2d');
-const shot = new URLSearchParams(location.search).get('shot');
+const canvasEl = document.getElementById('game');
+const ctx = canvasEl.getContext('2d');
+const shotParam = new URLSearchParams(location.search).get('shot');
 
-const game = {
+// One mutable run-state object; resetLevel rebuilds it per level so
+// retry and next-level share exactly one code path.
+const run = {
   level: levelAt(165),
   cat: { x: FLOOR.x + 120, y: FLOOR.y + FLOOR.h - 80 },
   guards: [],
-  elapsed: 0,
+  clock: 0,
   wary: 0,
-  peak: 0,
-  toll: 0,
-  timetable: false,
-  timetableValue: TIMETABLE,
-  tosses: TOSS_COUNT,
-  bellPause: 0,
+  peakWary: 0,
+  tollPaid: 0,
+  carrying: false,
+  lootValue: TIMETABLE,
+  tokensLeft: TOSS_COUNT,
+  bellHeld: 0,
   caught: false,
-  done: false,
-  keys: {},
-  landing: null,
-  landingT: 0,
-  message: 'Slip the quiet track. Lift the timetable. Reach EXIT unseen.',
+  finished: false,
+  held: {},
+  tokenLanding: null,
+  landingClock: 0,
+  notice: 'Slip the shadow track. Lift the timetable. Exit unseen.',
+  footfall: null,
+  onRubberMat: true,
+  turn: null,
 };
 
 function resetLevel(number) {
-  game.level = levelAt(number);
-  game.cat = { x: FLOOR.x + 76, y: FLOOR.y + FLOOR.h - 70 };
-  game.guards = COVER_CONDUCTORS.map((g) => {
-    const loop = patrolLoop(g.id);
+  run.level = levelAt(number);
+  run.cat = { x: FLOOR.x + 76, y: FLOOR.y + FLOOR.h - 70 };
+  run.guards = COVER_CONDUCTORS.map((person) => {
+    const loop = patrolLoop(person.id);
     return {
-      ...g, px: loop[0][0], py: loop[0][1], loop,
-      target: 1, pause: 0, remembers: false,
+      ...person,
+      px: loop[0][0],
+      py: loop[0][1],
+      loop,
+      target: 1,
+      pause: 0,
+      remembers: false,
     };
   });
-  game.elapsed = 0;
-  game.wary = 0;
-  game.peak = 0;
-  game.toll = 0;
-  game.timetable = false;
-  game.timetableValue = TIMETABLE;
-  game.tosses = TOSS_COUNT;
-  game.bellPause = 0;
-  game.caught = false;
-  game.done = false;
-  game.landing = null;
-  game.message = `Level ${game.level.number}: ${game.level.bay.name}. `
-    + 'Teal track hides you; red cone sees you; rubber mat masks steps.';
+  run.clock = 0;
+  run.wary = 0;
+  run.peakWary = 0;
+  run.tollPaid = 0;
+  run.carrying = false;
+  run.lootValue = TIMETABLE;
+  run.tokensLeft = TOSS_COUNT;
+  run.bellHeld = 0;
+  run.caught = false;
+  run.finished = false;
+  run.tokenLanding = null;
+  run.notice = `Level ${run.level.number}: ${run.level.bay.name}. `
+    + 'Teal shadow hides you; a red cone sees you; mats mask steps.';
 }
 
-function nearestGuard() {
-  return game.guards.reduce((a, b) => (
-    Math.hypot(a.px - game.cat.x, a.py - game.cat.y)
-      < Math.hypot(b.px - game.cat.x, b.py - game.cat.y) ? a : b));
+function closestConductor() {
+  let best = run.guards[0];
+  for (const person of run.guards) {
+    const gap = Math.hypot(person.px - run.cat.x, person.py - run.cat.y);
+    const bestGap = Math.hypot(best.px - run.cat.x, best.py - run.cat.y);
+    if (gap < bestGap) best = person;
+  }
+  return best;
 }
 
-function tossToken(tx, ty) {
-  if (game.tosses <= 0 || game.caught || game.done) return;
-  game.tosses--;
-  game.timetableValue = Math.max(0, game.timetableValue - TOSS_COST);
-  game.landing = [tx, ty];
-  game.landingT = 3;
-  const guard = nearestGuard();
-  guard.angle = Math.atan2(ty - guard.py, tx - guard.px);
-  guard.pause = 2.6;
-  guard.state = 'drawn by clatter';
+// The priced throwable: spend $25 of loot, buy three seconds of a
+// named conductor looking the wrong way.
+function tossToken(targetX, targetY) {
+  if (run.tokensLeft <= 0 || run.caught || run.finished) return;
+  run.tokensLeft -= 1;
+  run.lootValue = Math.max(0, run.lootValue - TOSS_COST);
+  run.tokenLanding = [targetX, targetY];
+  run.landingClock = 3;
+  const drawn = closestConductor();
+  drawn.angle = Math.atan2(targetY - drawn.py, targetX - drawn.px);
+  drawn.pause = 2.6;
+  drawn.state = 'drawn by clatter';
   SOUNDS.clatter();
-  game.message = `Token tossed -$${TOSS_COST}: clatter draws ${guard.name}. `
-    + `${game.tosses} left.`;
+  run.notice = `Token tossed -$${TOSS_COST}: clatter draws ${drawn.name}. `
+    + `${run.tokensLeft} left.`;
+}
+
+function moveCat(dt, blocks, turn) {
+  const dashing = Boolean(run.held.Shift);
+  const pace = (dashing ? 216 : 132) * (run.carrying ? 0.88 : 1);
+  let stepX = (run.held.ArrowRight || run.held.d ? 1 : 0)
+    - (run.held.ArrowLeft || run.held.a ? 1 : 0);
+  let stepY = (run.held.ArrowDown || run.held.s ? 1 : 0)
+    - (run.held.ArrowUp || run.held.w ? 1 : 0);
+  if (stepX && stepY) { stepX *= 0.71; stepY *= 0.71; }
+  const [nextX, nextY] = clampToFloor(
+    run.cat.x + stepX * pace * dt, run.cat.y + stepY * pace * dt);
+  // Axis-separated collision: slide along a tram, never into it.
+  if (!insideBlock(blocks, nextX, run.cat.y, 14)) run.cat.x = nextX;
+  if (!insideBlock(blocks, run.cat.x, nextY, 14)) run.cat.y = nextY;
+  const moving = Boolean(stepX || stepY);
+  run.onRubberMat = onMaskingSurface(turn, run.cat.x, run.cat.y);
+  run.footfall = footfallState(
+    { moving, dashing, onRubberMat: run.onRubberMat });
+  return { moving, dashing };
+}
+
+function patrolStep(dt) {
+  for (const person of run.guards) {
+    if (person.pause > 0) { person.pause -= dt; continue; }
+    const [wayX, wayY] = person.loop[person.target];
+    const dx = wayX - person.px;
+    const dy = wayY - person.py;
+    const gap = Math.hypot(dx, dy);
+    if (gap < 6) {
+      person.target = (person.target + 1) % person.loop.length;
+      person.pause = PATROLS[person.id].pause;
+    } else {
+      person.angle = Math.atan2(dy, dx);
+      person.px += (dx / gap) * PATROLS[person.id].speed * dt;
+      person.py += (dy / gap) * PATROLS[person.id].speed * dt;
+    }
+    person.timer = Math.max(0.4, person.timer - dt);
+    if (person.timer <= 0.4) person.timer = 2.6;
+    if (run.footfall && guardHears(person, run.cat, run.footfall)
+      && run.footfall.heard > 0) {
+      person.angle = Math.atan2(run.cat.y - person.py, run.cat.x - person.px);
+      person.state = 'heard your feet';
+    }
+  }
+}
+
+function suspicionStepForRun(dt, blocks, turn, moving, dashing) {
+  const seenNow = anyGuardSees(run.guards, blocks, turn, run.cat);
+  const loudness = dashing && moving
+    ? PRICES.dashSeenPerSecond : run.footfall.heard / 4;
+  const waryBefore = run.wary;
+  run.wary = suspicionStep(run.wary, seenNow, dt, loudness);
+  run.peakWary = Math.max(run.peakWary, run.wary);
+  // Each conductor wears a share of the shared suspicion; Maud, the
+  // head conductor, wears all of it and her cone turns deepest red.
+  for (const person of run.guards) {
+    const share = person.id === 'maud' ? 1 : 0.62;
+    person.wary = Math.max(0, Math.min(99, Math.round(run.wary * share)));
+  }
+  if (seenNow && run.carrying) {
+    run.lootValue = handledStep(run.lootValue, true, dt);
+  }
+  if (crossedNearMiss(waryBefore, run.wary)) {
+    const witness = closestConductor();
+    rememberNearMiss(witness);
+    SOUNDS.nearMiss();
+    run.notice = `NEAR MISS — ${witness.name} remembers, route changed. `
+      + 'Break sight; wary cools behind the trams.';
+  }
+  if (run.wary >= 100) {
+    run.caught = true;
+    SOUNDS.caught();
+    run.notice = 'Maud has you by the scarf. Press R to retry.';
+  }
+}
+
+function lootAndExitStep() {
+  const kiosk = [FLOOR.x + FLOOR.w * 0.66, FLOOR.y + FLOOR.h * 0.55];
+  const nearKiosk = Math.hypot(run.cat.x - kiosk[0], run.cat.y - kiosk[1]) < 46;
+  if (!run.carrying && nearKiosk) {
+    run.notice = 'Press E to lift the $1,080 Brass Timetable.';
+    if (run.held.e) {
+      run.carrying = true;
+      SOUNDS.page();
+      run.notice = 'Timetable lifted. Hands full, slower. EXIT, unseen.';
+    }
+  }
+  const atExit = run.cat.x > FLOOR.x + FLOOR.w - 88
+    && run.cat.y < FLOOR.y + 160;
+  if (run.carrying && atExit) {
+    run.finished = true;
+    SOUNDS.grade();
+    const grade = gradeFor({
+      peak: run.peakWary,
+      seconds: run.clock,
+      par: run.level.parSeconds,
+      toll: Math.round(run.tollPaid),
+      caught: false,
+    });
+    run.notice = `${grade} — timetable $${Math.round(run.lootValue)}, `
+      + `toll -$${Math.round(run.tollPaid)}. Press N for level `
+      + `${run.level.number + 1}.`;
+  }
 }
 
 function step(dt) {
-  if (game.caught || game.done) return;
-  if (game.bellPause > 0) game.bellPause -= dt;
-  else game.elapsed += dt;
-  if (game.landingT > 0) game.landingT -= dt;
-  const turn = turnAt(game.elapsed, game.level.turnSignal);
-  const blocks = tramBlocks(turn.current);
-
-  const dash = Boolean(game.keys.Shift);
-  const speed = (dash ? 216 : 132) * (game.timetable ? 0.88 : 1);
-  let mx = (game.keys.ArrowRight || game.keys.d ? 1 : 0)
-    - (game.keys.ArrowLeft || game.keys.a ? 1 : 0);
-  let my = (game.keys.ArrowDown || game.keys.s ? 1 : 0)
-    - (game.keys.ArrowUp || game.keys.w ? 1 : 0);
-  if (mx && my) { mx *= 0.71; my *= 0.71; }
-  const [nx, ny] = clampToFloor(
-    game.cat.x + mx * speed * dt, game.cat.y + my * speed * dt);
-  if (!insideBlock(blocks, nx, game.cat.y, 14)) game.cat.x = nx;
-  if (!insideBlock(blocks, game.cat.x, ny, 14)) game.cat.y = ny;
-  const moving = Boolean(mx || my);
-  const onRubberMat = onMaskingSurface(turn.current, game.cat.x, game.cat.y);
-  const footfall = footfallState({ moving, dashing: dash, onRubberMat });
-
-  if (game.keys[' ']) {
-    game.toll += WAIT_TOLL_PER_SECOND * dt;
-    game.message = `Waiting… toll -$${Math.round(game.toll)} and counting.`;
+  if (run.caught || run.finished) return;
+  if (run.bellHeld > 0) run.bellHeld -= dt;
+  else run.clock += dt;
+  if (run.landingClock > 0) run.landingClock -= dt;
+  run.turn = turnAt(run.clock, run.level.turnSignal);
+  const blocks = tramBlocks(run.turn.current);
+  const { moving, dashing } = moveCat(dt, blocks, run.turn.current);
+  if (run.held[' ']) {
+    run.tollPaid += WAIT_TOLL_PER_SECOND * dt;
+    run.notice = `Waiting… toll -$${Math.round(run.tollPaid)} and counting.`;
   }
-
-  for (const g of game.guards) {
-    if (g.pause > 0) { g.pause -= dt; continue; }
-    const [tx, ty] = g.loop[g.target];
-    const dx = tx - g.px;
-    const dy = ty - g.py;
-    const dist = Math.hypot(dx, dy);
-    if (dist < 6) {
-      g.target = (g.target + 1) % g.loop.length;
-      g.pause = PATROLS[g.id].pause;
-    } else {
-      g.angle = Math.atan2(dy, dx);
-      g.px += (dx / dist) * PATROLS[g.id].speed * dt;
-      g.py += (dy / dist) * PATROLS[g.id].speed * dt;
-    }
-    g.timer = Math.max(0.4, g.timer - dt);
-    if (g.timer <= 0.4) g.timer = 2.6;
-    if (moving && guardHears(g, game.cat, footfall)) {
-      g.angle = Math.atan2(game.cat.y - g.py, game.cat.x - g.px);
-      g.state = 'heard your feet';
-    }
-  }
-
-  const seen = anyGuardSees(game.guards, blocks, turn.current, game.cat);
-  const loud = dash && moving ? PRICES.dashSeenPerSecond : footfall.heard / 4;
-  const before = game.wary;
-  game.wary = suspicionStep(game.wary, seen, dt, loud);
-  game.peak = Math.max(game.peak, game.wary);
-  for (const g of game.guards) {
-    g.wary = Math.max(0, Math.min(99, Math.round(
-      game.wary * (g.id === 'maud' ? 1 : 0.62))));
-  }
-  if (seen && game.timetable) {
-    game.timetableValue = handledStep(game.timetableValue, true, dt);
-  }
-  if (crossedNearMiss(before, game.wary)) {
-    const guard = nearestGuard();
-    rememberNearMiss(guard);
-    SOUNDS.nearMiss();
-    game.message = `NEAR MISS — ${guard.name} remembers, route changed. `
-      + 'Break sight; wary cools behind the trams.';
-  }
-  if (game.wary >= 100) {
-    game.caught = true;
-    SOUNDS.caught();
-    game.message = 'Maud has you by the scarf. Press R to retry.';
-  }
-
-  const timetablePos = [FLOOR.x + FLOOR.w * 0.66, FLOOR.y + FLOOR.h * 0.55];
-  if (!game.timetable && Math.hypot(game.cat.x - timetablePos[0],
-    game.cat.y - timetablePos[1]) < 46) {
-    game.message = 'Press E to lift the $1,080 Brass Timetable.';
-    if (game.keys.e) {
-      game.timetable = true;
-      SOUNDS.page();
-      game.message = 'Timetable lifted. Hands full, slower. EXIT, unseen.';
-    }
-  }
-  if (game.timetable && game.cat.x > FLOOR.x + FLOOR.w - 88
-    && game.cat.y < FLOOR.y + 160) {
-    game.done = true;
-    SOUNDS.grade();
-    const grade = gradeFor({
-      peak: game.peak, seconds: game.elapsed,
-      par: game.level.parSeconds, toll: Math.round(game.toll),
-      caught: false,
-    });
-    game.message = `${grade} — timetable $${Math.round(game.timetableValue)}, `
-      + `toll -$${Math.round(game.toll)}. Press N for level `
-      + `${game.level.number + 1}.`;
-  }
-  game.footfall = footfall;
-  game.onRubberMat = onRubberMat;
-  game.turn = turn;
+  patrolStep(dt);
+  suspicionStepForRun(dt, blocks, run.turn.current, moving, dashing);
+  lootAndExitStep();
 }
 
 function drawGame() {
-  const turn = game.turn || turnAt(game.elapsed, game.level.turnSignal);
+  const turn = run.turn || turnAt(run.clock, run.level.turnSignal);
   drawBayScene(ctx, {
-    level: game.level,
-    wary: game.wary,
+    level: run.level,
+    wary: run.wary,
     turn: turn.current,
     nextName: turn.next.name,
-    turnIn: game.bellPause > 0 ? game.bellPause : turn.inSeconds,
-    guards: game.guards,
-    cat: [game.cat.x, game.cat.y],
-    catLabel: game.timetable ? 'YOU · timetable!' : 'YOU',
+    turnIn: run.bellHeld > 0 ? run.bellHeld : turn.inSeconds,
+    guards: run.guards,
+    cat: [run.cat.x, run.cat.y],
+    catLabel: run.carrying ? 'YOU · timetable!' : 'YOU',
     headline: 'SLIP IN 2.6s — or lose the $1,080 Timetable',
-    footfall: game.footfall
+    footfall: run.footfall
       || footfallState({ moving: false, dashing: false, onRubberMat: true }),
-    onRubberMat: game.onRubberMat !== false,
-    timetableTaken: game.timetable,
-    strip: game.caught || game.done ? game.message : null,
+    onRubberMat: run.onRubberMat !== false,
+    timetableTaken: run.carrying,
+    strip: run.caught || run.finished ? run.notice : null,
   });
-  if (game.landing && game.landingT > 0) {
-    drawArc(ctx, [game.cat.x, game.cat.y], game.landing);
-    drawLanding(ctx, game.landing[0], game.landing[1]);
+  if (run.tokenLanding && run.landingClock > 0) {
+    drawArc(ctx, [run.cat.x, run.cat.y], run.tokenLanding);
+    drawLanding(ctx, run.tokenLanding[0], run.tokenLanding[1]);
   }
-  pill(ctx, game.message, 418, 540, 15, 'rgba(13,36,32,0.94)',
+  pill(ctx, run.notice, 512, 540, 15, 'rgba(13,36,32,0.94)',
     '#f7ecd2', 'center');
 }
 
 addEventListener('keydown', (event) => {
-  game.keys[event.key] = true;
-  if (event.key === 'r' || event.key === 'R') resetLevel(game.level.number);
-  if ((event.key === 'n' || event.key === 'N') && game.done) {
-    resetLevel(game.level.number + 1);
+  run.held[event.key] = true;
+  if (event.key === 'r' || event.key === 'R') resetLevel(run.level.number);
+  if ((event.key === 'n' || event.key === 'N') && run.finished) {
+    resetLevel(run.level.number + 1);
   }
-  if ((event.key === 'f' || event.key === 'F') && !game.caught) {
-    game.bellPause = BELL.pauseSeconds;
-    game.wary = Math.min(99, game.wary + BELL.seen / 3);
+  if ((event.key === 'f' || event.key === 'F') && !run.caught) {
+    run.bellHeld = BELL.pauseSeconds;
+    run.wary = Math.min(99, run.wary + BELL.seen / 3);
     SOUNDS.bell();
-    game.message = `Bell rung: trams pause ${BELL.pauseSeconds}.0 s, `
+    run.notice = `Bell rung: trams pause ${BELL.pauseSeconds}.0 s, `
       + `seen +${BELL.seen}%, noise ${BELL.noiseTiles}. Run quiet.`;
   }
   if (event.key === 'q' || event.key === 'Q') {
-    tossToken(game.cat.x + 190, game.cat.y - 130);
+    tossToken(run.cat.x + 190, run.cat.y - 130);
   }
 });
-addEventListener('keyup', (event) => { game.keys[event.key] = false; });
-canvas.addEventListener('click', (event) => {
-  const rect = canvas.getBoundingClientRect();
-  const x = (event.clientX - rect.left) * (1024 / rect.width);
-  const y = (event.clientY - rect.top) * (640 / rect.height);
-  tossToken(x, y);
+addEventListener('keyup', (event) => { run.held[event.key] = false; });
+canvasEl.addEventListener('click', (event) => {
+  const rect = canvasEl.getBoundingClientRect();
+  const clickX = (event.clientX - rect.left) * (1024 / rect.width);
+  const clickY = (event.clientY - rect.top) * (640 / rect.height);
+  tossToken(clickX, clickY);
 });
 
-if (shot === '1') drawCoverScene(ctx);
-else if (shot === '2') drawRecoveryScene(ctx);
-else if (shot === '3') drawSecondLevelScene(ctx);
-else if (shot === '4') drawTitleScreen(ctx);
+// Screenshot states are staged scenes of this same game; without a
+// shot parameter the depot simply plays.
+if (shotParam === '1') drawCoverScene(ctx);
+else if (shotParam === '2') drawRecoveryScene(ctx);
+else if (shotParam === '3') drawSecondLevelScene(ctx);
+else if (shotParam === '4') drawTitleScreen(ctx);
 else {
   resetLevel(165);
-  let last = performance.now();
+  let lastFrame = performance.now();
   const frame = (now) => {
-    step(Math.min(0.05, (now - last) / 1000));
-    last = now;
+    step(Math.min(0.05, (now - lastFrame) / 1000));
+    lastFrame = now;
     drawGame();
     requestAnimationFrame(frame);
   };
